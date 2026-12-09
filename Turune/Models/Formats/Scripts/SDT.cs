@@ -219,25 +219,36 @@ internal class SDT
                     opcode.Name = "LocalSaveCreate";
                     break;
                 }
+            //Not known what the opcode does
             case 0x603:
                 {
                     opcode.Name = "LocalSave";
+
+                    opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //Name of the local save file to save
                     break;
                 }
+            //Not known what the opcode does
             case 0x604:
                 {
                     opcode.Name = "LocalLoad";
+
+                    opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //Name of the local save file to load
                     break;
                 }
             case 0x605:
                 {
+                    //All local save files have what the engine calls a "comment", which is simply a description of the current chapter in the game's story.
+                    //This instruction serves to set this value onto a given save file.
                     opcode.Name = "SetSaveComment";
+
+                    opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //Name of the local save file to load
+                    opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //The new comment for the save file
                     break;
                 }
             case 0x606:
                 {
                     //All local save files have what the engine calls a "comment", which is simply a description of the current chapter in the game's story.
-                    //This instruction serves to get them and show them during the Load and Save screens.
+                    //This instruction serves to get the selected one during the Load and Save screens.
                     opcode.Name = "GetSaveComment";
 
                     opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //Name of the local save file to load
@@ -1519,43 +1530,53 @@ internal class SDT
             //Flags
             case 0xB00:
                 {
+                    //Reset all of the values stored in the DI flags.
                     opcode.Name = "InitDI";
                     break;
                 }
-            //Not understood
             case 0xB01:
                 {
+                    //Reset all of the values stored in the DG flags.
                     opcode.Name = "InitDG";
                     break;
                 }
             case 0xB02:
                 {
+                    //Reset all of the values stored in the DT flags.
                     opcode.Name = "InitDT";
                     break;
                 }
             case 0xB03:
                 {
+                    //Reset all of the strings stored in the SI flags.
                     opcode.Name = "InitSI";
                     break;
                 }
             case 0xB04:
                 {
+                    //Reset all of the strings stored in the SG flags.
                     opcode.Name = "InitSG";
                     break;
                 }
             case 0xB05:
                 {
+                    //Reset all of the strings stored in the ST flags.
                     opcode.Name = "InitST";
                     break;
                 }
+            //Not understood
             case 0xB06:
                 {
                     opcode.Name = "HenSetRange";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));
                     break;
                 }
             case 0xB07:
                 {
-                    //Sets the value of a given DI, DG or DT flag
+                    //Sets the value of a given DI, DG or DT flag.
                     opcode.Name = "[] = Num";
 
                     opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the given value
@@ -1564,96 +1585,169 @@ internal class SDT
                 }
             case 0xB08:
                 {
+                    //Sets the value of a given DI, DB or DT flag by doing the following operation: [First operand] + [Second operand]
                     opcode.Name = "Num + Num";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the given value
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the first operand
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the second operand
                     break;
                 }
             case 0xB09:
                 {
-                    //Sets the value of a given DI, DB or DT flag by doing the following operation: [First value] - [Second value]
+                    //Sets the value of a given DI, DB or DT flag by doing the following operation: [First operand] - [Second operand]
                     opcode.Name = "Num - Num";
 
                     opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the first value of the reduction
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the second value of the reduction
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the first operand
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the second operand
                     break;
                 }
             case 0xB0A:
                 {
+                    //Sets the value of a given DI, DB or DT flag by doing the following operation: [First operand] * [Second operand]
                     opcode.Name = "Num * Num";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the first operand
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the second operand
                     break;
                 }
             case 0xB0B:
                 {
-                    //Sets the value of a given DI, DB or DT flag by doing the following operation: [First value] / [Second value]
+                    //Sets the value of a given DI, DB or DT flag by doing the following operation: [First operand] / [Second operand]
                     opcode.Name = "Num / Num";
 
                     opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the first value of the division
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the second value of the division
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the first operand
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the second operand
                     break;
                 }
             case 0xB0C:
                 {
+                    //Sets the value of a given DI, DB or DT flag by doing the following operation: [First operand] % [Second operand]
                     opcode.Name = "Num % Num";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the first operand
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the second operand
                     break;
                 }
             case 0xB0D:
                 {
+                    //Sets the value of a given DI, DB or DT flag by doing the following operation: [First operand] & [Second operand]
                     opcode.Name = "Num & Num";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the first operand
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the second operand
                     break;
                 }
             case 0xB0E:
                 {
+                    //Sets the value of a given DI, DB or DT flag by doing the following operation: [First operand] | [Second operand]
                     opcode.Name = "Num | Num";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the first operand
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the second operand
                     break;
                 }
             case 0xB0F:
                 {
+                    //Sets the value of a given DI, DB or DT flag by doing the following operation: [First operand] ^ [Second operand]
                     opcode.Name = "Numm ^ Num";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the first operand
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the value of the second operand
                     break;
                 }
             case 0xB10:
                 {
-                    //Set the value of a given DT, DG or DI flag slot with an arithmetic expression
+                    //Set the value of a given DT, DG or DI flag slot with an arithmetic expression.
                     opcode.Name = "[] = [+-*/%&|^] Num";
 
-                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));                //Indicate the DI, DG or DT flag slot where the result will be stored
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));                //Indicates the slot in the corresponding array of flags that will store the result
                     opcode.Parameters.Add(EvaluateArithmeticExpression(inputFile, ref currentOffset));  //Indicates the arithmetic expression that will be calculated
                     break;
                 }
-            //Not understood
             case 0xB11:
                 {
+                    //Generates a uniform random 32-bit integer in the inclusive range [min(a, b), max(a, b)] and stores it into the target DX flag.
                     opcode.Name = "RAND";
 
-                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the mininum value that the result can be
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the maximum value that the result can be
                     break;
                 }
             case 0xB12:
                 {
+                    //Calculates the horizontal offset x = ⌊r * cos(ϴ)⌋ for a point on a circle of a given radius (r) and angle (ϴ), storing the truncated integer result in the target DX flag.
                     opcode.Name = "CircleX";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Provides the radius r in the equation
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Provides the angle ϴ in the equation (in degrees)
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the decimal precision n. When n > 0, the opcode
+                                                                                                //angle ϴ by 10^n before converting it to radians.
+                                                                                                //When n ≤ 0, the angle is used directly in whole degrees (ϴ * π/180).
                     break;
                 }
             case 0xB13:
                 {
+                    //Calculates the vertical offset y = ⌊r * sin(ϴ)⌋ for a point on a circle of a given radius (r) and angle (ϴ), storing the truncated integer result in the target DX flag.
                     opcode.Name = "CircleY";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Provides the radius r in the equation
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Provides the angle ϴ in the equation (in degrees)
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the decimal precision n. When n > 0, the opcode
+                                                                                                //divides the angle ϴ by 10^n before converting it to radians.
+                                                                                                //When n ≤ 0, the angle is used directly in whole degrees (ϴ * π/180).
                     break;
                 }
             case 0xB14:
                 {
+                    //Computes the angle ϴ ∈ [0º, 360º) from a starting point (x_1, y_1) to a target point (x_2, y_2), scales it by 10^n for fixed-point precision,
+                    // and stores the truncated integer result in the target DX flag.
                     opcode.Name = "Angle";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Provides the start x position (x_1)
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Provides the start y position (y_1)
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Provides the target x position (x_2)
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Provides the target y position (y_2)
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the decimal precision n. When n > 0, the opcode
+                                                                                                //divides the angle by 10^n before converting it to radians.
+                                                                                                //When n ≤ 0, the angle is used directly in whole degrees (ϴ * π/180).
                     break;
                 }
             case 0xB15:
                 {
+                    //"Move Decimal Point Left" shifts the decimal point of a fixed-point integer n places to the left ⌊val/(10^n)⌋, truncating the fractional
+                    //part and storing the integer result in the target DX flag.
                     opcode.Name = "mdpL";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Provides the initial value to be modified
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates how many decimal places n to shift to the left. When n ≤ 0, the value
+                                                                                                //is used directly. When n > 0, the opcode divides the initial value
+                                                                                                //obtained as a parameter and truncates it to an integer.
                     break;
                 }
             case 0xB16:
                 {
+                    //"Move Decimal Point Right" shifts the decimal point of a fixed-point integer n places to the right ⌊val * 10^n⌋, truncating the fractional
+                    //part and storing the integer result in the target DX flag.
                     opcode.Name = "mdpR";
+
+                    opcode.Parameters.Add(GetFlagSlot_DX(inputFile, ref currentOffset));        //Indicates the slot in the corresponding array of flags that will store the result
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Provides the initial value to be modified
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates how many decimal places n to shift to the right. When n ≤ 0, the value
+                                                                                                //is used directly. When n > 0, the opcode multiplies the initial value
+                                                                                                //obtained as a parameter and truncates it to an integer.
                     break;
                 }
             case 0xB17:
