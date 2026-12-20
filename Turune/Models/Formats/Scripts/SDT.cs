@@ -1761,17 +1761,33 @@ internal class SDT
                 }
             case 0xB18:
                 {
+                    //Sets the value of a given SI, SG or ST flag by concatenating two strings. The function used to do so is
+                    //wsprintfA(flagSlot, "%s%s", firstString, secondString)
                     opcode.Name = "SetStrCat";
+
+                    opcode.Parameters.Add(GetFlagSlot_SX(inputFile, ref currentOffset));                //Indicates the slot of the corresponding array of flags that will store the concatenated string
+                    opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //Indicates the first string to be concatenated with the second one
+                    opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //Indicates the second string to concatenate with the first one
                     break;
                 }
             case 0xB19:
                 {
+                    //Sets the value of a given SI, SG or ST flag by converting a numeric value to a string. The function used to do so is
+                    //sprintf(flagSlot, Format: "%d", setStrNum_Number);
                     opcode.Name = "SetStrNum";
+
+                    opcode.Parameters.Add(GetFlagSlot_SX(inputFile, ref currentOffset));        //Indicates the slot of the corresponding array of flags that will store the numeric value
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the number that will be converted to a string
                     break;
                 }
             case 0xB1A:
                 {
-                    opcode.Name = "SetStrNum2";
+                    //Sets the value of a given SI, SG or ST flag by converting a numeric value to a string. The difference with the opcode "SetStrNum" is that
+                    //the Z stands for "Zenkaku", or full-width, implying that the numeric value gets converted to a full-width Shift-JIS string.
+                    opcode.Name = "SetStrNumZ";
+
+                    opcode.Parameters.Add(GetFlagSlot_SX(inputFile, ref currentOffset));        //Indicates the slot of the corresponding array of flags that will store the numeric value
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the number that will be converted to a full-width string
                     break;
                 }
             case 0xB1B:
@@ -1794,19 +1810,36 @@ internal class SDT
                 }
             case 0xB1C:
                 {
-                    opcode.Name = "StrPrintf2";
+                    //Some sort of interface to the standard C function vsprintf. It takes a string that can be parametized and stores
+                    //it onto a specific flag. The main difference with "StrPrintf" is that once the final string has been built, it
+                    //gets converted to a full-width Shift-JIS string.
+                    opcode.Name = "StrPrintfZ";
+
+                    opcode.Parameters.Add(GetFlagSlot_SX(inputFile, ref currentOffset));                //Get the flag slot where to store the resulting string
+                    opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //Get the initial string
+
+                    if (CheckIfMoreStringsAreRemaining(inputFile, ref currentOffset))                   //In theory there should be at very least 1 parameter, but for safety mesures this is done
+                    {
+                        do
+                        {
+                            opcode.Parameters.Add(GetVSprintFParameter(inputFile, ref currentOffset, encoding));
+                        } while(CheckIfMoreStringsAreRemaining(inputFile, ref currentOffset));          //Keep looping until there are no more parameters to get
+                    }
                     break;
                 }
             
-            //OBJ and CGB
+            //OBJ and CGB (CG buffer)
             case 0xD00:
                 {
+                    //Is the engine's scene-commit and display synchronization opcode: it snapshots the current frame buffer if a screen transition is armed,
+                    //triggers a render pass, and blocks the script thread until the frame has been presented.
                     opcode.Name = "Disp";
                     break;
                 }
-            //Not understood
             case 0xD01:
                 {
+                    //It does the same as the "Disp" opcode, but with a blocking wait loop that holds script execution until active screen transitions and
+                    //per-call-stack-depth effect animations finish.
                     opcode.Name = "DispWait";
                     break;
                 }
@@ -1822,119 +1855,200 @@ internal class SDT
                 }
             case 0xD03:
                 {
+                    //Load an image file into a selected CG buffer slot.
                     opcode.Name = "LoadCGB";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));           //Indicates the CGB slot where to store the image file
+                    opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //Indicates the name of the image file to load onto the selected CGB
                     break;
                 }
             case 0xD04:
                 {
+                    //Copy an image that is loaded in a OBJ slot and copy it onto an CG buffer slot (it copies both its surface and the asset file name)
                     opcode.Name = "OBJCopyToCGB";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the destination CGB slot
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ slot where the images resides in
                     break;
                 }
             case 0xD05:
                 {
+                    //Copy a CG that is stored on a CGB slot onto another CGB slot
                     opcode.Name = "CGBCopyToCGB";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the destination CGB slot
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the source CGB slot
                     break;
                 }
             case 0xD06:
                 {
+                    //Releases all of the information associated with a given CGB slot.
                     opcode.Name = "ReleaseCGB";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the CGB slot to destroy
                     break;
                 }
             case 0xD07:
-                {
+                {   
+                    //Releases all of the information associated with a given CGB slot, just like with "ReleaseCGB", but in this case it does
+                    //it within a range of CGB slots. If the user inputs the the paramters in the incorrect order, the game acknowledges that
+                    //fact and proceeds with the correct range of CGB slots.
                     opcode.Name = "ReleaseCGBRange";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the first CGB slot to destroy
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the last CGB slot to destroy
                     break;
                 }
             case 0xD08:
                 {
-                    //Loads a given image from the data00- folder. The idea is that this is used for static images.
+                    //Loads a given image from the data00- folder onto a OBJ slot.
                     opcode.Name = "LoadOBJ";
 
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));               //Indicates the place where to store the OBJ
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));               //Indicates the OBJ slot to store the image
                     opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));      //Indicates the name of file to load
                     break;
                 }
             case 0xD09:
                 {
+                    //Attaches an existing CG buffer slot to a OBJ slot without copying any of its pixel data. This is done by shallow-copying the
+                    //GdiSoftwareSurface descriptor and the surface ID. When linking a OBJ to a CB buffer, it means that if said buffer gets updated
+                    //in some way or another, the same will happen to the OBJ slot.
                     opcode.Name = "CGBLink";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ slot where the linked data will be copied at
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the CGB slot where the actual image data is in
                     break;
                 }
             case 0xD0A:
                 {
+                    //Performs a deep copy of all the information contained in a CGB slot to an OBJ slot, while ensuring that any change that said CG buffer
+                    //later down the line does not affect the OBJ slot (this is the main difference with "CGBLink").
                     opcode.Name = "CGBCopy";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ slot where the image data will be copied at
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the CGB slot where the image data is copied from
                     break;
                 }
             case 0xD0B:
                 {
-                    //It removes the RECT and all associated elements to the OBJ with the given ID number, probably used
-                    //for memory management resources.
+                    //Unloads and resets an OBJ slot, invalidating its screen region if it was currently visible so the renderer erases it cleanly on the next frame.
                     opcode.Name = "ReleaseOBJ";
 
                     opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Get the OBJ number
                     break;
                 }
+            //1 parameter still not fully understood
             case 0xD0C:
                 {
+                    //Appends a new animation keyframe entry to the scene's of an OBJ animation table.
                     opcode.Name = "SetAniPat";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ ID slot that hosts the animation table
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the ID of the CGB slot that holds the image. It must be loaded with the
+                                                                                                //corresponding image already.
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the duration of the specified frame in miliseconds
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Not fully understood
                     break;
                 }
+            //1 parameter still not fully understood
             case 0xD0D:
                 {
+                    //Simmilar to "SetAniPat", it adds a new animation keyframe to the scen's of an OBJ animation table, which holds 1000 entries, but in
+                    //this opcode, the user can select the exact slot in the animation table where the keyframe will go.
                     opcode.Name = "SetAniPatEx";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ ID slot that hosts the animation table
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the slot ID in the animation table that will hold the animation data
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the ID of the CGB slot that holds the image. It must be loaded with the
+                                                                                                //corresponding image already.
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the duration of the specified frame in miliseconds
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Not fully understood
                     break;
                 }
             case 0xD0E:
                 {
+                    //Stops and resets the CGB animation playlist of an OBJ without unloading the CGB data in itself.
                     opcode.Name = "ReleaseAniPat";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ ID that is going to be used
                     break;
                 }
             case 0xD0F:
                 {
+                    //Rewrings a CGB animation playlist back to the first keyframe, stops playback and, and ensures that the first frame
+                    //is ready to be rendered.
                     opcode.Name = "InitAni";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ ID that is going to be used
                     break;
                 }
             case 0xD10:
                 {
+                    //Starts, stops, or switches the loop mode of a CGB animation playlist
                     opcode.Name = "SetAniPlay";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ ID that is going to be used
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Sets the playback mode of the animation.
+                                                                                                //0: the animation is stopped.
+                                                                                                //1: plays once and it stops.
+                                                                                                //2: loops forever (any frame that is labelled as
+                                                                                                //an introductory frame will be skipped in subsequent loop)
                     break;
                 }
             case 0xD11:
                 {
-                    //Loads a given .AM2 image file, and loops it with the given third parameter of this opcode.
+                    //Loads a given .AM2 image file onto an OBJ, and can indicate how is the playback of said file going to be.
                     opcode.Name = "AniMovePlay";
 
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));           //Indicates the OBJ ID that is going to be used
-                    opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //Indicates the name of the file to load
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));           //Read as a byte.
-                                                                                                        //0: no RECT is created for image, meaning that if there's no object loaded
-                                                                                                        //nothing will show up.
-                                                                                                        //2: the animation will keep up looping indefinitely
-                                                                                                        //Anything else: will play only once at then stay at the first frame.
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));           //Indicates the OBJ ID that is going to store list of image frames
+                    opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));  //Indicates the name of the AM2 file to load
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));           //Indicates the type of playback that will happen for the given file.
+                                                                                                        //0: stop playback.
+                                                                                                        //1: play the animation once.
+                                                                                                        //2: keep looping the animation forever (the type of looping is not decided in this opcode)
                     break;
                 }
             case 0xD12:
                 {
+                    //Stops immediately the playback of the animation that is being held inside a given OBJ slot, without unloading the AM2 file.
                     opcode.Name = "AniMoveStop";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ ID that hosts the selected animation
                     break;
                 }
             case 0xD13:
                 {
+                    //Play an already loaded AM2 animation on a OBJ slot, while stopping all of the other events until the animation has completely finished.
+                    //The animation itself can be skipped by triggering the skip text option.
                     opcode.Name = "AniMoveWait";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ ID that hosts the selected animation
                     break;
                 }
             case 0xD14:
                 {
+                    //Play an already loaded AM2 animation on a OBJ slot, while stopping all of the other events until the animation has completely finished.
                     opcode.Name = "AniMoveWaitNotSkip";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ ID that hosts the selected animation
                     break;
                 }
             case 0xD15:
                 {
+                    //Play an already loaded AM2 animation on a OBJ slot, while stopping all of the other events until the animation has completely finished.
+                    //The animation itself can be skipped by triggering the skip text option, or by pressing the button to go to the next message.
                     opcode.Name = "AniMoveWaitInput";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ ID that hosts the selected animation
                     break;
                 }
             case 0xD16:
                 {
+                    //Play an already loaded AM2 animation on a OBJ slot, while stopping all of the other events until the animation has completely finished.
+                    //The animation itself can be skipped by pressing the button to go to the next message.
                     opcode.Name = "AniMoveWaitInputNotSkip";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the OBJ ID that hosts the selected animation
                     break;
                 }
             //To be understood
@@ -1962,35 +2076,73 @@ internal class SDT
                     opcode.Parameters.Add(GetStringParameter(inputFile, ref currentOffset, encoding));
                     break;
                 }
+            //To be understood
             case 0xD18:
                 {
                     opcode.Name = "TextCGB";
                     break;
                 }
+            //To be understood
             case 0xD19:
                 {
                     opcode.Name = "TextOBJEx";
                     break;
                 }
+            //To be understood
             case 0xD1A:
                 {
                     opcode.Name = "TextCGBEx";
                     break;
                 }
+            //Need a real case to confirm how it is used
             case 0xD1B:
                 {
+                    //While it is not clear what kind of images do host these images, the idea is that an image used in this function should be structured like this:
+                    //"[0][1][2][3][4][5][6][7][8][9]" (without the brackets). It is important that all images should be all evenly spaced out, so that the game can
+                    //obtain each number from the image correctly. The idea is that instead of having 1 image per number, the developer can store all of the numbers
+                    //of a certain type of design within 1 image.
                     opcode.Name = "NumOBJ";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the target OBJ slot that will render the desired numerical value
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the source CGB slot that hosts the image with all of the possible numbers
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates how many extra slots in the CGB have (for extra characters that can be anything else)
+                                                                                                //0: only goes from 0 to 9
+                                                                                                //1: it contains 1 extra sprite
+                                                                                                //2: it contains 2 extra sprites
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates if the leading zeros based from the desired value should be padded out or not
+                                                                                                //0: suppress leading zeros
+                                                                                                //Anything else: pad with leading zeros
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the amount of maximum amount of numbers the user wants to display
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the actual numerical value to render
                     break;
                 }
+            //Need a real case to confirm how it is used
             case 0xD1C:
                 {
+                    //While it is not clear what kind of images do host these images, the idea is that an image used in this function should be structured like this:
+                    //"[0][1][2][3][4][5][6][7][8][9]" (without the brackets). It is important that all images should be all evenly spaced out, so that the game can
+                    //obtain each number from the image correctly. The idea is that instead of having 1 image per number, the developer can store all of the numbers
+                    //of a certain type of design within 1 image. All in all, this does the same as the opcode "NumOBJ", with the only difference being the target
+                    //being a CGB slot rather than an OBJ one.
                     opcode.Name = "NumCGB";
+
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the target CGB slot that will render the desired numerical value
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the source CGB slot that hosts the image with all of the possible numbers
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates how many extra slots in the CGB have (for extra characters that can be anything else)
+                                                                                                //0: only goes from 0 to 9
+                                                                                                //1: it contains 1 extra sprite
+                                                                                                //2: it contains 2 extra sprites
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates if the leading zeros based from the desired value should be padded out or not
+                                                                                                //0: suppress leading zeros
+                                                                                                //Anything else: pad with leading zeros
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the amount of maximum amount of numbers the user wants to display
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Indicates the actual numerical value to render
                     break;
                 }
             case 0xD1D:
                 {
                     //Positions an OBJ on the screen. The idea is to use this function when placing an OBJ for the first time on the screen.
-                    //The coordinate (0,0) is localted at the upper-left corner of the game's window.
+                    //The coordinate (0,0) is located at the upper-left corner of the game's window.
                     opcode.Name = "ObjPosDest";
 
                     opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Get the OBJ ID to work with
@@ -2005,13 +2157,15 @@ internal class SDT
                     opcode.Name = "ObjPosDestOffset";
 
                     opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Get the OBJ ID to work with
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Amount of pixels to move
-                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Y position of the image
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Amount of pixels to move in the x-axis
+                    opcode.Parameters.Add(GetNumericParameter(inputFile, ref currentOffset));   //Amount of pixels to move in the y-axis
                     break;
                 }
             case 0xD1F:
                 {
                     opcode.Name = "ObjPosScr";
+
+                    
                     break;
                 }
             case 0xD20:
